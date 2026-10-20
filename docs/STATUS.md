@@ -57,7 +57,7 @@
 | 알림 | 서버 알림함 + 앱이 켜져 있을 때 기기 알림. 원격 푸시(FCM)는 미연결(선택 과제) |
 | 지도 | 카카오 JavaScript 지도를 WebView로(앱 나머지는 네이티브) |
 | 공공 데이터 | 운영 반영 범위는 **연수구만**. 연수구 체육시설업 542건은 이미 운영에 있음 |
-| 앱 배포 | Play 스토어가 아니라 **자체 웹사이트에서 APK 배포**. 서명 키는 사장님이 직접 생성(스크립트는 준비 예정). iOS 빌드는 하지 않음 |
+| 앱 배포 | Play 스토어가 아니라 **자체 웹사이트에서 APK 배포**. 서명 키는 사장님이 직접 생성(`tools/local/createReleaseKeystore.sh`, 10/20 생성·저장소 밖 보관, 별칭 ownd-release, SHA-1 BB:9B:…:87:A2, 비밀번호는 키체인 `ownd-release-keystore`). iOS 빌드는 하지 않음 |
 | 운영 테스트 데이터 | 테스트 시설 `fac_2aa554115fa74dccbcfa`는 비활성화. 결제 `pay_f761b2f7b70d45a39cd0`·예약 `bkg_873137f56c1e456490af` 기록은 보존 |
 | AWS 비용 | 무료 계정 플랜(크레딧) 범위에서만. 유료 플랜 전환·NAT·공개 RDS·새 상시 자원은 하지 않음. 필요해지면 월 예상 비용을 먼저 제시하고 결정 |
 | 채팅·커뮤니티 저장소 | **별도 AWS 저장소를 만들지 않는다**(10/18). 글·댓글·좋아요·대화방·메시지·읽음 시각은 기존 RDS PostgreSQL(011)에 둔다. 사용자는 Firebase Google 계정에 연결된 OWND `userId`. 실시간 연결(WebSocket·DynamoDB) 없이 기존 동기화 폴링(3초)으로 반영. 사진 첨부를 넣을 때만 기존 S3 버킷에 접두사를 더한다. 사용 행동 이벤트(analytics_events)는 검색·예약 퍼널만 — 채팅·커뮤니티는 행 자체가 기록 |
@@ -164,7 +164,7 @@
 | 1 | AWS 서버 refresh 완료 / 실계정 검증 대기 | 2026-10-19 서버 3종·008~013·실 Jev·HTTP 검증 완료. 휴대폰 APK 설치·Google 계정/기능 왕복은 대기 |
 | 2 | 공유누리 연수구 운영 반영 | 완료(10/20) |
 | 3 | 운영 테스트 시설 비활성화 | `fac_2aa554115fa74dccbcfa` |
-| 4 | 웹사이트 배포용 APK | 서명 키 생성 스크립트 준비(키는 사장님이 직접 생성·저장소 밖 보관, 잃으면 업데이트 불가) → 운영 https 주소(`EXPO_PUBLIC_API_URL=https://h0vd7wx04b.execute-api.ap-northeast-2.amazonaws.com/api`, 로컬 http 허용 없음) → versionCode·versionName 올리기 → HTTPS 다운로드 + 페이지에 SHA-256 게시 |
+| 4 | 웹사이트 배포용 APK | 10/20 배포: 다운로드 페이지 https://ownd-download-309487860458-apne2.s3.ap-northeast-2.amazonaws.com/index.html (S3 공개 읽기 전용 버킷, 버전 관리 켬, 목록 조회 불가). 운영 https 빌드를 배포 키로 다시 서명(apksigner)해 `ownd.apk`로 올리고 페이지에 SHA-256 게시. Firebase에 배포 키 SHA-1/256 등록·실기기 Google 로그인 확인. 다음 업데이트부터 versionCode를 올리고 같은 키로 서명 |
 | 5 | 카카오 JS SDK 도메인(운영) | 운영 WebView 원점 `https://h0vd7wx04b.execute-api.ap-northeast-2.amazonaws.com` 등록 여부 확인 |
 | 6 | 운영 실제 계정 왕복 | 소비자 Google → 신청 → 사장님 승인 → 알림. Android Web OAuth 클라이언트 ID·패키지/서명 등록 및 실기기 확인 필요 |
 | 7 | 개인정보 처리방침, 위치정보 사업 신고 대상 여부 | 위치 기능(대략 위치) 사용 |
