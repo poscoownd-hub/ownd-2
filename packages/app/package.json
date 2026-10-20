@@ -1,0 +1,23 @@
+{
+  "name": "@ownd/app",
+  "private": true,
+  "version": "0.1.0",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "@react-native-async-storage/async-storage": "*",
+    "expo-notifications": "*",
+    "react-native-nitro-google-signin": "*",
+    "expo-router": "*",
+    "firebase": "*",
+    "react": "*",
+    "react-native": "*"
+  },
+  "dependencies": {
+    "@ownd/core": "*",
+    "@ownd/ui": "*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

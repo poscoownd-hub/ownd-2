@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "ownd! 파트너",
+    "slug": "ownd-owner",
+    "scheme": "owndpartner",
+    "version": "0.2.0",
+    "orientation": "portrait",
+    "platforms": [
+      "android",
+      "web"
+    ],
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "kr.ownd.partner"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "NoonnuBasicGothicRegular",
+                "fontDefinitions": [{ "path": "../../NoonnuBasicGothicRegular.ttf", "weight": 400 }]
+              }
+            ]
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

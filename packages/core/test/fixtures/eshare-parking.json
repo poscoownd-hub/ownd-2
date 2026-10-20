@@ -1,0 +1,4 @@
+{ "response": { "header": { "resultCode": "00", "resultMsg": "OK" }, "body": { "totalCount": 2, "items": { "item": [
+  { "rsrcNo": "FX-PK-001", "rsrcNm": "가상 연수 공영주차장", "addr": "인천광역시 연수구 가상로 5", "lot": "126.6805", "lat": "37.4106", "instUrlAddr": null },
+  { "rsrcNo": "FX-PK-002", "rsrcNm": "먼 가상 주차장", "addr": "인천광역시 연수구 가상로 99", "lot": "126.6300", "lat": "37.3800", "instUrlAddr": null }
+] } } } }

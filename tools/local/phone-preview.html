@@ -1,0 +1,116 @@
+<!doctype html>
+<!--
+  휴대폰 크기 미리보기(로컬 개발 전용). 앱 코드는 건드리지 않고, 실행 중인 웹 미리보기를 휴대폰 화면 크기의 iframe 안에 띄운다.
+  iframe 안은 실제로 그 폭·높이의 창이 되므로 레이아웃·바텀시트·지도가 휴대폰에서처럼 계산된다.
+  사용: npm run dev:consumer(8081) 실행 후 이 파일을 브라우저로 연다(더블클릭 또는 open tools/local/phone-preview.html).
+  주소에 ?url=http://localhost:8082 를 붙이면 사장님 앱을 볼 수 있다.
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OWND 휴대폰 미리보기</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #1d1f24; color: #e8eaed; font: 13px/1.4 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; background: #15171b; border-bottom: 1px solid #2c2f36; }
+  header b { margin-right: 6px; }
+  button, select, input { font: inherit; color: inherit; background: #2a2d34; border: 1px solid #3a3e47; border-radius: 8px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button[aria-pressed="true"] { background: #e8eaed; color: #15171b; border-color: #e8eaed; font-weight: 700; }
+  input { width: 220px; }
+  .sep { width: 1px; height: 22px; background: #3a3e47; margin: 0 4px; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 20px; }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 10px; transform-origin: top center; }
+  .phone { position: relative; padding: 12px; border-radius: 44px; background: #0b0c0e; box-shadow: 0 0 0 2px #3a3e47, 0 20px 60px rgba(0,0,0,.55); }
+  .screen { display: block; border: 0; border-radius: 32px; background: #fff; }
+  .label { color: #9aa0a6; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<header>
+  <b>휴대폰 미리보기</b>
+  <span id="presets"></span>
+  <span class="sep"></span>
+  <label>폭 <input id="w" type="number" min="280" max="600" style="width:70px" /></label>
+  <label>높이 <input id="h" type="number" min="480" max="1200" style="width:70px" /></label>
+  <span class="sep"></span>
+  <button id="fit" aria-pressed="true" title="창이 작으면 축소해서 전체가 보이게">화면에 맞춤</button>
+  <span class="sep"></span>
+  <input id="url" aria-label="앱 주소" />
+  <button id="go">열기</button>
+  <button id="reload">새로고침</button>
+</header>
+<main><div class="stage" id="stage">
+  <div class="phone"><iframe id="screen" class="screen" title="앱 화면"></iframe></div>
+  <div class="label" id="label"></div>
+</div></main>
+<script>
+  // 크기는 CSS 픽셀(dp) 기준. 앱은 Android APK가 주 대상이라 갤럭시 기본 폭(360dp)을 첫 번째로 둔다.
+  const PRESETS = [
+    { id: "galaxy-s", name: "갤럭시 S (기본)", w: 360, h: 780 },
+    { id: "galaxy-plus", name: "갤럭시 S+ / A", w: 384, h: 832 },
+    { id: "pixel", name: "픽셀 8", w: 412, h: 915 },
+    { id: "iphone", name: "아이폰 15", w: 393, h: 852 },
+    { id: "small", name: "작은 폰", w: 320, h: 640 },
+  ]
+  const $ = (id) => document.getElementById(id)
+  const saved = JSON.parse(localStorage.getItem("ownd.phonePreview") || "{}")
+  const params = new URLSearchParams(location.search)
+  const state = {
+    w: saved.w || 360,
+    h: saved.h || 780,
+    fit: saved.fit !== false,
+    url: params.get("url") || saved.url || "http://localhost:8081",
+  }
+  const save = () => localStorage.setItem("ownd.phonePreview", JSON.stringify(state))
+
+  const presets = $("presets")
+  for (const p of PRESETS) {
+    const b = document.createElement("button")
+    b.textContent = `${p.name} ${p.w}×${p.h}`
+    b.dataset.id = p.id
+    b.onclick = () => { state.w = p.w; state.h = p.h; apply() }
+    presets.appendChild(b)
+  }
+
+  function layout() {
+    const stage = $("stage")
+    const main = stage.parentElement
+    const needW = state.w + 24, needH = state.h + 24 + 30
+    const scale = state.fit ? Math.min(1, (main.clientWidth - 40) / needW, (main.clientHeight - 40) / needH) : 1
+    stage.style.transform = `scale(${scale})`
+    main.style.alignItems = scale < 1 || !state.fit ? "flex-start" : "center"
+    main.style.overflow = state.fit ? "hidden" : "auto"
+    $("label").textContent = `${state.w} × ${state.h} (CSS px = dp)` + (scale < 1 ? ` · 화면에 맞춰 ${Math.round(scale * 100)}% 축소 표시` : " · 실제 크기")
+  }
+
+  function apply(reloadFrame) {
+    const f = $("screen")
+    f.style.width = state.w + "px"
+    f.style.height = state.h + "px"
+    $("w").value = state.w
+    $("h").value = state.h
+    $("url").value = state.url
+    $("fit").setAttribute("aria-pressed", String(state.fit))
+    for (const b of presets.children) {
+      const p = PRESETS.find((x) => x.id === b.dataset.id)
+      b.setAttribute("aria-pressed", String(p.w === state.w && p.h === state.h))
+    }
+    if (reloadFrame || !f.src) f.src = state.url
+    save()
+    layout()
+  }
+
+  $("w").onchange = (e) => { state.w = Math.max(280, Math.min(600, Number(e.target.value) || 360)); apply() }
+  $("h").onchange = (e) => { state.h = Math.max(480, Math.min(1200, Number(e.target.value) || 780)); apply() }
+  $("fit").onclick = () => { state.fit = !state.fit; apply() }
+  $("go").onclick = () => { state.url = $("url").value.trim() || "http://localhost:8081"; apply(true) }
+  $("url").onkeydown = (e) => { if (e.key === "Enter") $("go").click() }
+  $("reload").onclick = () => { $("screen").src = state.url; }
+  addEventListener("resize", layout)
+  apply(true)
+</script>
+</body>
+</html>

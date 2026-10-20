@@ -1,0 +1,5 @@
+{ "totalCount": 4, "data": [
+  { "rsrcNo": "FX-SP-003", "rsrcNm": "가상 송도 학교 운동장", "zip": null, "addr": "인천광역시 연수구 가상로 3", "daddr": null, "lot": null, "lat": null, "instUrlAddr": null, "imgFileUrlAddr": null },
+  { "rsrcNo": "FX-SP-OUT", "rsrcNm": "다른 구 체육관", "addr": "인천광역시 남동구 가상로 9", "lot": "126.70", "lat": "37.44" },
+  { "rsrcNm": "번호 없는 자원" }
+] }

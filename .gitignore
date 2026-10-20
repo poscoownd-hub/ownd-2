@@ -1,0 +1,14 @@
+node_modules
+.DS_Store
+.data
+dist
+*.log
+.expo
+expo-env.d.ts
+ios
+android
+
+# Local credentials
+.env
+.env.*
+!.env.example

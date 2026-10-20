@@ -1,0 +1,12 @@
+{
+  "name": "@ownd/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@ownd/core": "*"
+  }
+}

@@ -1,0 +1,9 @@
+{ "data": [
+  { "rsrcNo": "FX-SP-001", "rsrcNm": "가상 연수 테니스장", "rsrcClsCd": "010500", "rsrcClsNm": "체육시설", "rsrcInstCd": "FXI0001", "rsrcInstNm": "연수구시설안전관리공단", "usePsblYn": "Y", "freeYn": "N", "rsrcIntr": "하드코트 2면", "usePrpse": "테니스", "atpn": "연수구민 우선", "addr": "인천광역시 연수구 가상로 1", "lot": 126.6801, "lat": 37.4102, "updYmd": "2026-09-01", "delYn": "N", "instUrlAddr": "https://www.ysfsmc.or.kr/", "dtlUrlAddr": "https://www.eshare.go.kr/UserPortal/fixture?rsrc_no=FX-SP-001", "rsvtNdlsYn": "N", "amt1": 10000, "amt2": null },
+  { "rsrcNo": "FX-SP-003", "rsrcNm": "가상 송도 학교 운동장", "rsrcClsCd": "010500", "rsrcClsNm": "체육시설", "rsrcInstNm": "인천광역시교육청 가상초등학교", "usePsblYn": "N", "freeYn": "Y", "updYmd": "2026-08-20", "delYn": "N", "rsvtNdlsYn": "N", "instUrlAddr": "https://www.ice.go.kr/ice/ad/func/eq/view/eqRsvnSchlList.do?rsvnType=2&mi=12619&returnUrl=https://evil.example.com" },
+  { "rsrcNo": "FX-ED-001", "rsrcNm": "아침 필라테스 교실", "rsrcClsCd": "040000", "rsrcInstNm": "가상동 주민자치센터", "usePrpse": "필라테스 운동", "rsvtNdlsYn": "N" },
+  { "rsrcNo": "FX-ED-002", "rsrcNm": "어르신 수영 강좌", "rsrcClsCd": "040000", "rsrcInstNm": "연수구 가상 체육센터", "usePrpse": "수영 강습", "rsvtNdlsYn": "N" },
+  { "rsrcNo": "FX-RS-001", "rsrcNm": "가상 주민센터 다목적 강당", "rsrcClsCd": "010200", "rsrcInstNm": "가상동 주민자치센터", "usePrpse": "배드민턴 등 생활체육", "rsvtNdlsYn": "Y" },
+  { "rsrcNo": "FX-RS-003", "rsrcNm": "가상 문화센터 탁구장", "rsrcClsCd": "010000", "rsrcInstNm": "가상 문화재단", "usePrpse": "탁구", "rsvtNdlsYn": "N" },
+  { "rsrcNo": "FX-PK-001", "rsrcNm": "가상 연수 공영주차장", "rsrcClsCd": "010700", "freeYn": "Y" }
+] }

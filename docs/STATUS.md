@@ -1,0 +1,180 @@
+# OWND 진행 현황 · 결정 사항 · 배포 · 남은 일
+
+기준일 2026-10-19. 승인한 AWS refresh를 실제 적용했다. 서버 3종과 DB 008~013·Jev 통신을 검증했으며, 휴대폰 실계정 왕복은 설치 단계 대기다. 로컬 실행은 `docs/RUNNING.md`, 규칙은 `docs/CONTRACT.md`, 화면은 `docs/SCREENS.md`.
+
+## 1. 한눈에 보기
+
+### 파트너 샘플 예시(기기 내, 운영 데이터와 별도)
+
+- 공통 로그인에서 partners → Google 인증 → `내 계정으로 시작` 또는 `샘플데이터로 예시 확인하기` 선택.
+- 기존 사장님 화면·양식을 재사용한다. 샘플 시설 1곳·코트 2개, 과거/예정 예약·가상 결제/환불·후기·문의·알림·검색 원천을 채우며 기간/공간별 분석과 전후 비교도 같은 기록에서 집계한다. 실제 결제·운영 매출·AI 판단으로 표시하지 않는다.
+- 샘플은 기기 내 읽기 전용(`opr_sample_preview`). 운영 DB·본인 계정·AWS 권한 변경 없음. 저장·예약 승인·답변은 거절하고 기기 알림은 발생시키지 않는다.
+
+### 2026-10-20 운영 콘텐츠 정리(승인)
+
+- 운영 피드의 검사용/예전 시드 후기 15개(판단 120·좋아요 1·댓글 4 포함)를 삭제했고, 시설 15개(통합검증 9 + 10/4 서울 시드 6)는 모두 SUSPENDED 처리했다. 예약·결제 기록은 보존한다. 공개 시설 목록은 0개.
+- 로컬 게시판 샘플 4개(제목·본문·분류·사진 그대로)를 운영에 추가했다. 작성자는 표시용 계정 민수·서연·지훈(usr_sample_*). '테스트' 글은 제외했다.
+- 커뮤니티 사진 권한: 역할 `ownd-dev-api-runtime` 인라인 정책과 S3 엔드포인트 정책의 Get/Put 목록에 `uploads/community-photos/*`를 추가했다. 삭제 권한·공개 버킷은 없다.
+- 샘플 후기 3개: 샘플 시설 `OWND 샘플 피트니스`(인천 연수구, 샘플 사장님 opr_sample_owner, 지난 날짜 슬롯만 있어 예약 불가)에 민수·서연·지훈이 지난 1~3일 이용 후 작성(예약→승인→이용 완료→후기 서비스 흐름, 관리 작업 `seed-review-samples`).
+- 관리 함수만 갱신했고 api/mobile/APK는 그대로다. 복구: admin 코드 버전 4, 삭제 백업 `remove-restore-backup.json`(`remove-test-content` restore), 이전 정책 `iam-before.json`/`endpoint-before.json`. 모두 ~/.hermes/projects/OWND.project/releases/content-cleanup-20261020/에 있다.
+
+### 2026-10-19 승인한 운영 refresh
+
+- admin/api/mobile 3개 함수를 새 ZIP으로 갱신하고 AWS 코드 해시·Active/Successful을 재조회했다. 인증서 갱신·주소 검색 함수와 스케줄은 유지했다.
+- VPC/연결 서브넷 2개에 dual-stack과 egress-only IPv6를 구성했다. IPv4 라우트·SG 인바운드·기존 환경을 보존했고 RDS는 계속 비공개다. NAT/EC2/새 Lambda는 만들지 않았다.
+- 로컬 .env의 Jev 설정만 기존 운영 환경에 병합했다(원문 출력/파일 저장 없음). 실제 관리 Lambda에서 고정 후보 1개로 Jev 응답을 확인하고 임시 진단 권한을 다시 껐다.
+- 실제 RDS에 008~013 적용 후 상태를 재확인했다. 운영 초기화·레코드/S3 자료 삭제는 하지 않았다.
+- 운영 HTTPS 13개 예상 응답, 위조 RS256 서명 401, private health 200와 admin 이벤트 거절을 확인했다. 실제 계정의 서비스 CRUD는 아직 검증하지 않았다.
+- 커뮤니티 사진용 uploads/community-photos/가 기존 IAM/runtime S3 Gateway 정책에 없어 Get/Put implicitDeny를 확인했다. 두 정책에 접두사 하나만 추가하는 안을 준비했으며 별도 승인 전에는 변경하지 않는다. 사진 기능은 이 권한 보완과 실제 업로드 검증이 남았다.
+- arm64 소비자 내부 테스트 APK를 빌드했다(HTTPS, cleartext 꺼짐, 서버 비밀값 미포함 검사). 휴대폰 ADB 자동 설치가 응답 대기로 두 번 중단돼 추가 강제 시도 없이 Download/OWND-consumer-internal-test-105.apk로 전달하고 SHA-256을 확인했다. 설치/로그인은 미완료.
+- 증거/실운영 이전 ZIP/적용 전 코드 버전/네트워크 전후/현재 후보: ~/.hermes/projects/OWND.project/releases/aws-review-20261019/ 및 aws-refresh-20261019/. 이전 코드 버전은 admin=3, api=2, mobile=2.
+
+### 2026-10-18 배포 전 로컬 검증(이전 기록)
+
+- Lambda 공통 모듈 누락을 수정했고 ZIP 3종을 새로 빌드했다. 압축 해제한 코드를 Node.js 24.22.0 + 격리 SQLite로 실행해 private/public health 200, 무인증 보호 경로 401, admin status 성공을 확인했다. 실제 RDS/S3 연결을 검증한 것은 아니다.
+- SVG override 충돌과 lock 불일치를 정리했다. reanimated/worklets는 Expo SDK 57 권장 버전(4.5.1/0.10.1)으로 맞췄다. 격리 폴더의 `npm ci --ignore-scripts` 실제 설치, Linux arm64 `npm ci --dry-run --ignore-scripts` 의존성 해석이 통과했다. Linux 실행·네이티브 설치 스크립트 실행 검증은 아니다.
+- 기본 테스트에 packages/app을 포함했다. 최종 전체 테스트는 Node 24.22.0과 Node 26.7.0에서 각각 **209/209** 통과했다. typecheck·두 앱 lint·공통 앱 lint도 통과했다.
+- 소비자/사장님 Android·웹 번들 4종이 생성됐다. 소스맵에서 소비자 Android에만 네이티브 Google 어댑터/SDK가 들어가고 웹에는 빠지는 것을 확인했다. APK 설치/실계정 인증 검증은 별도다.
+- 중간 전체 테스트에서는 공개 핸들러 통합 테스트가 502로 두 차례 실패했다. 단독 실행 및 최종 두 런타임 전체 실행은 통과했지만 원인은 확정하지 못했다. 진단용 로그 코드는 제거했으며 해당 서버 기능을 추측으로 수정하지 않았다.
+- 파일 삭제·홈 디자인 수정·AWS 조회/변경·DB 운영 반영·커밋은 하지 않았다. Android OAuth 설정/실기기, 운영 Jev 통신 경로, 운영 웹 partners 주소 확인이 남았다.
+
+| 구분 | 상태 |
+|---|---|
+| 로컬 코드 | 승인제·알림·홈 검색·채팅/커뮤니티·학교 문의·운동일지(008~013). 서버 운영 반영 완료, 실제 계정·기기 왕복 대기 |
+| 운영(AWS) | 2026-10-19 admin/api/mobile refresh, DB 008~013 적용. 실 Jev·공개/비공개 API·인증 거절 검증 완료 |
+| 배포 방식 | 로컬에서 모두 끝낸 뒤 사장님(소유자) 승인을 받아 한 번에 배포 |
+| 다음 단계 | 휴대폰 설치·실계정 왕복 → 정식 서명/웹사이트 APK 및 기존 배포 뒤 작업 |
+
+## 2. 결정 사항
+
+| 항목 | 결정 |
+|---|---|
+| 예약 방식 | **승인제**(기본, `OWND_BOOKING_FLOW` 미설정 = approval). 이용자 신청(REQUESTED, 슬롯 점유 없음, 같은 시간 여러 팀 신청 가능) → 사장님 승인 CONFIRMED / 거절 REJECTED(사유가 이용자에게 보임). 이용 시작 + 30분까지 미승인이면 EXPIRED |
+| 자동 마감 | 1회 대관(SLOT 가격): 한 팀 승인 시 같은 시간 나머지 신청 자동 거절. 1인 가격: 남은 정원보다 큰 신청만 자동 거절 |
+| 취소 | 이용자: 시작 30분 전까지(환불 0, 앱 결제 없음). 사장님: 시작 전까지 |
+| 결제·노쇼 | 앱은 돈을 받지 않는다. 결제·노쇼 처리는 사장님이 현장에서 정한다 |
+| 앱 결제 | 결제 방식 코드(`OWND_BOOKING_FLOW=payment`, 테스트 PG)는 남겨 둔다. 실제 PG(토스)는 연결하지 않음 — 1차 출시와 사용자 반응을 본 뒤 다시 검토 |
+| 알림 | 서버 알림함 + 앱이 켜져 있을 때 기기 알림. 원격 푸시(FCM)는 미연결(선택 과제) |
+| 지도 | 카카오 JavaScript 지도를 WebView로(앱 나머지는 네이티브) |
+| 공공 데이터 | 운영 반영 범위는 **연수구만**. 연수구 체육시설업 542건은 이미 운영에 있음 |
+| 앱 배포 | Play 스토어가 아니라 **자체 웹사이트에서 APK 배포**. 서명 키는 사장님이 직접 생성(스크립트는 준비 예정). iOS 빌드는 하지 않음 |
+| 운영 테스트 데이터 | 테스트 시설 `fac_2aa554115fa74dccbcfa`는 비활성화. 결제 `pay_f761b2f7b70d45a39cd0`·예약 `bkg_873137f56c1e456490af` 기록은 보존 |
+| AWS 비용 | 무료 계정 플랜(크레딧) 범위에서만. 유료 플랜 전환·NAT·공개 RDS·새 상시 자원은 하지 않음. 필요해지면 월 예상 비용을 먼저 제시하고 결정 |
+| 채팅·커뮤니티 저장소 | **별도 AWS 저장소를 만들지 않는다**(10/18). 글·댓글·좋아요·대화방·메시지·읽음 시각은 기존 RDS PostgreSQL(011)에 둔다. 사용자는 Firebase Google 계정에 연결된 OWND `userId`. 실시간 연결(WebSocket·DynamoDB) 없이 기존 동기화 폴링(3초)으로 반영. 사진 첨부를 넣을 때만 기존 S3 버킷에 접두사를 더한다. 사용 행동 이벤트(analytics_events)는 검색·예약 퍼널만 — 채팅·커뮤니티는 행 자체가 기록 |
+| Jev | 홈 검색은 실제 Jev(typesafe.ai) 직접 점수로 재정렬(코드 가중치·조건 게이트·보정 점수 없음, 10/17). 같은 요청에서 데이터 축적 구조(대화→턴→조건→실행→장소 후보→공급 요약→이벤트)에 기록(v10). 그 밖의 judge 설정(`OWND_JUDGE`)은 개발용 규칙 판단기 그대로 |
+
+## 3. 완료된 것
+
+| 항목 | 내용 |
+|---|---|
+| 승인제 예약(서버) | REQUESTED·REJECTED 상태, 승인·거절·자동 마감·만료·취소 규칙, 사장님 시간표 신청 순서, 오늘 탭 승인 대기 수 |
+| 승인제 예약(두 앱) | 소비자 "예약 신청"·승인 대기/거절/만료 안내·현장 결제 표시. 사장님 승인 대기 필터·신청 순서·승인/거절(사유). Android 테스트 APK로 신청 → 승인 → CONFIRMED 왕복 확인 |
+| 알림(v9) | `notifications` 테이블(예약·문의 변경과 같은 트랜잭션), 알림 API 4개, 두 앱 종 아이콘·배지·알림 화면, expo-notifications 기기 알림(앞 3초 / 백그라운드 30초) |
+| 앱 공통 기반 | `packages/app`(@ownd/app)으로 저장소·세션·오류·동기화·useApi·알림·Firebase 로그인·지도 설정·라벨을 한 곳에 모음 |
+| DB 변경 | `008_booking_approval.sql`(+ rollback, 해시 고정), `009_notifications.sql`(추가형), `010_place_search.sql`(추가형, + 검토형 rollback `d5500d57…7f83`). 로컬 SQLite는 자동 확장 |
+| 홈 검색 기록(v10) | `POST /api/search/home`(`services/homeSearch.ts`): Jev 직접 재정렬 결과·속도는 그대로, 같은 요청에서 `search_kind=PLACE` 실행·`search_place_candidates`·`place_supply_snapshots`·조건 기록. 앱 노출(`useScrollImpressions`)·상세·예약 출처 연결. 지역 수요·구간 집계는 SLOT만 집계. 발화 분류는 존재·세부 질문을 한 요청으로(왕복 1번). 로컬 DB(`.data/ownd.db`)는 확장 전 백업 `.data/backups/ownd.before-place-search-202610171354.db` |
+| 채팅·커뮤니티(v11, 로컬) | 게시판(분류·글쓰기·더 보기·좋아요·댓글·내 댓글/글 삭제), 게시글 작성자와 1:1 채팅(같은 두 사람은 같은 방), 안 읽은 메시지 표시(`chat_reads`, 읽음 처리는 동기화 버전을 올리지 않음). SQLite·PGlite(운영 저장소 구현)로 011 재적용·서비스 확인. 서버 반영 완료, 실제 계정 왕복 대기 |
+| 공유누리 | 400 원인 = POST + JSON 본문만 받음. 어댑터 코드 운영 반영. 이전 로컬 실호출로 연수구 체육시설 29·주차 3·강좌 59건 확인(DB 저장 안 함). 10/20 연수구 운영 가져오기 완료(관리 Lambda external-import): 운영 공유누리 41건(체육 21·주차 3·강좌 4·자원 13 추가, 19 갱신). 다시 받으려면 5-3 명령을 다시 실행 |
+| 테스트 APK | `node tools/local/buildTestApk.ts` — 로컬 서버에 붙는 독립 실행 APK(영문 경로 사본에서 빌드) |
+| 지도 | 웹 미리보기·APK 모두 실제 카카오 지도(`KakaoMap` 하나) |
+| 이전 단계(운영에 있음) | 대화형 검색·지표·소셜·외부 자원(003~005), 일정 변경·문의·1인 과금(006), 정원 공유(007), Firebase 이메일 로그인, 모바일 HTTPS API |
+
+## 4. 운영 AWS 자원(현재 사실)
+
+| 항목 | 값 |
+|---|---|
+| 계정 / 리전 | `309487860458` / `ap-northeast-2`(서울). 무료 계정 플랜 |
+| HTTP API(API Gateway) | `h0vd7wx04b` — `https://h0vd7wx04b.execute-api.ap-northeast-2.amazonaws.com/api`. 라우트 `ANY /api/{proxy+}`, `GET /media/{proxy+}`, `GET /api/owner/geo/address` |
+| `ownd-dev-mobile-api` | 앱용 공개 HTTPS 진입(`server/src/publicHttpApi.handler`), Firebase 인증, 비공개 VPC |
+| `ownd-dev-api` | 비공개 API(`server/src/lambda.handler`), Mac 브리지(`npm run server:cloud`)가 IAM 서명으로 호출 |
+| `ownd-dev-admin` | 관리 작업 전용(`server/src/adminLambda.handler`): status·마이그레이션·외부 가져오기. `OWND_ADMIN_OPS` 허용 목록, `apply-reviewed-migration`은 적용 순간에만 켬 |
+| `ownd-dev-firebase-certs` | Firebase 공개 인증서 갱신(VPC 밖) → S3 `auth/firebase-certs.json` |
+| `ownd-dev-address-lookup` | 카카오 REST 주소 검색(VPC 밖). 이번 배포와 무관 |
+| RDS | `ownd-dev-postgres`, PostgreSQL 18.3, 비공개 VPC(NAT 없음, Lambda IPv6 egress 별도). 마이그레이션 003~013 적용 |
+| S3 | `ownd-dev-assets-309487860458-apne2`(비공개, SSE-S3, `search-raw/` 30일 만료) |
+| Firebase | 프로젝트 `ownd-ceb12`(이메일/비밀번호 로그인, 무료 Spark) |
+| 런타임 | Node.js 24, arm64 |
+| 운영 코드 | admin/api/mobile는 2026-10-19 refresh. 다른 두 함수는 이전 코드 유지. 정확한 변경 직전 ZIP은 저장소 밖 aws-review-20261019/baseline/에 보존 |
+
+## 5. 배포 절차(현재 코드: 008~013)
+
+`tools/aws/cloudshellDeployV8.py`는 기존 파일명만 유지한다. 현재는 ZIP 3종의 `SHA256SUMS`를 검사하고 008 다음에 009~013을 적용/확인한 뒤 api/mobile을 갱신한다. 기본 실행은 로컬 검사만 하며 AWS를 호출하지 않는다. 실제 적용은 별도 사용자 승인 후에만 한다.
+
+### 5-1. 준비(로컬)
+1. 새 환경/격리 복사본의 `npm ci`, `npm test`, `npm run typecheck`, 두 앱 lint를 확인한다. 작업 중인 저장소에서 `npm ci`를 실행하면 node_modules를 재구성하므로 주의한다.
+2. 새 폴더에 빌드한다(`outputs/lambda-v7.1/` 복구본은 덮어쓰지 않음):
+   ```bash
+   npm run build:lambda -- outputs/lambda-v13/ownd-api.zip
+   OWND_LAMBDA_ADMIN=1 npm run build:lambda -- outputs/lambda-v13/ownd-admin.zip
+   OWND_LAMBDA_PUBLIC_HTTP=1 npm run build:lambda -- outputs/lambda-v13/ownd-mobile.zip
+   (cd outputs/lambda-v13 && shasum -a 256 ownd-api.zip ownd-admin.zip ownd-mobile.zip > SHA256SUMS)
+   python3 -B tools/aws/cloudshellDeployV8.py --folder outputs/lambda-v13
+   ```
+   SHA256SUMS에는 경로 없이 위 ZIP 이름 3개만 넣는다. 관리 ZIP에는 현재 마이그레이션/rollback SQL 16개, api/mobile에는 SQL·관리 handler·`.env`·DB가 없어야 한다. 인증서 갱신 모듈은 main의 정적 의존성이라 모든 ZIP에 포함하지만 운영 API가 직접 인증서를 갱신하지는 않는다.
+3. 출력된 `artifactsSha256`(SHA256SUMS 파일 자체의 해시)을 검토 결과와 함께 보관한다. ZIP 빌드뿐 아니라 압축 해제 후 Node.js 24에서 실제 기동/health를 확인한다.
+4. api·mobile 모두 `JEV_BASE_URL`·`JEV_API_KEY`가 필요하다. 2026-10-19에는 IPv6 egress를 구성하고 실제 Jev 응답을 확인했다. 향후 설정·공급자 변경 시 재검증하며, 이 결과를 IPv4 전용 외부 API의 접속 성공으로 일반화하지 않는다. 네트워크 변경은 별도 승인 대상이다.
+
+### 5-2. 적용(사장님 승인 후)
+
+설정 비밀값을 파일/명령 인수에 넣지 않기 위해 `input_json` 설정 갱신은 boto3 SDK의 표준입력을 쓴다. 해당 Python에 `boto3[crt]`가 필요하다(aws login의 login_session 지원 포함). 이 Mac은 저장소 밖 가상환경을 사용했고 `OWND_AWS_SDK_PYTHON`으로 지정했다. 재현 시 Python 3.10+ 가상환경에 설치한 뒤 이 변수를 해당 python 경로로 지정하고 STS를 먼저 확인한다. Mac CLI에서 file:///dev/stdin은 JSON으로 확장되지 않는 경우가 있어 원문 argv/임시 파일로 우회하지 않는다.
+1. `aws login`(계정 309487860458, 서울) → `aws sts get-caller-identity`.
+2. 원격 읽기 전용 사전 확인:
+   `python3 -B tools/aws/cloudshellDeployV8.py --folder outputs/lambda-v13 --preflight --artifacts-sha <검토한 artifactsSha256>`
+   세 함수 상태·handler·VPC·역할·Firebase 모드·승인제·api/mobile Jev 설정·테스트 PG 비활성화를 검사한다. 환경변수 값은 출력하지 않는다.
+3. 실제 적용은 같은 옵션에 `--apply --reviewed-sha 20053ab966127d73666e8c55bc9e5ca7cca80fc4695d4fe3be78deb0eee37116`을 지정한다. **이번 로컬 작업에서는 실행하지 않았다.** 순서:
+   1. admin·api·mobile 현재 코드 버전 발행 및 복구 번호 보관
+   2. admin 코드 갱신 → status(점유 규칙 `v7-shared`)
+   3. 미적용 008 검토형 적용: 권한을 잠깐 켜고 `finally`에서 다시 끈다
+   4. 미적용 009 알림 → 010 장소 검색 → 011 채팅/커뮤니티 → 012 학교 문의 → 013 운동일지 순서로 추가형 적용·매번 status 확인
+   5. 승인 상태·공유 점유·장소 검색 스키마·검토형 권한 비활성화 확인 후 api/mobile 코드 갱신(환경변수·VPC·역할 보존)
+
+   중간 실패 시 중단하고 자동 재시도하지 않는다. DB를 먼저 확장하고 앱 코드를 나중에 갱신한다.
+4. 확인(로그인 없이):
+   ```bash
+   curl -s https://h0vd7wx04b.execute-api.ap-northeast-2.amazonaws.com/api/health
+   curl -s https://h0vd7wx04b.execute-api.ap-northeast-2.amazonaws.com/api/public/config | grep -o '"booking":{[^}]*}'   # {"flow":"approval"}
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://h0vd7wx04b.execute-api.ap-northeast-2.amazonaws.com/api/owner/bookings/x/approve   # 401
+   curl -s -o /dev/null -w '%{http_code}\n' https://h0vd7wx04b.execute-api.ap-northeast-2.amazonaws.com/api/me/notifications                 # 401
+   ```
+5. 실제 Google 계정으로 검색·신청 → 사장님 승인 → 알림 및 커뮤니티/채팅·학교 문의·운동일지 왕복을 운영용 APK로 확인한다.
+
+호환성: 예전 APK(결제 화면 버전)는 새 서버에서 신청 후 결제 화면으로 넘어가 오류가 날 수 있다. 외부 사용자가 있으면 새 APK와 같이 내보낸다.
+
+### 5-3. 배포 뒤 작업
+- **공유누리 연수구 반영**(키는 Mac `.env`에만):
+  `OWND_ADMIN_AWS_PROFILE=<관리 프로필> OWND_ADMIN_LAMBDA_FUNCTION=ownd-dev-admin npm run sync:eshare -- --target admin-lambda`
+  (기본 지역 연수구. 추가·갱신만 하고 기존 항목을 지우지 않는다. 관리 함수 `OWND_ADMIN_OPS`에 `external-import`가 있어야 함)
+- **테스트 시설 비활성화**: `fac_2aa554115fa74dccbcfa`. 결제·예약 기록은 그대로 둔다.
+
+## 6. 되돌리기
+
+| 대상 | 방법 |
+|---|---|
+| 코드 | 5-2에서 발행한 버전으로 되돌리거나 변경 직전 실운영 ZIP(`~/.hermes/projects/OWND.project/releases/aws-review-20261019/baseline/`; 옛 v7.1 폴더는 현재 코드와 같지 않음)을 다시 올린다: `aws lambda update-function-code --function-name <함수> --zip-file fileb://<ZIP>` |
+| DB 008 | 허용 값만 넓혀 옛 코드와 같이 돈다 → 보통 코드만 되돌리면 된다. 꼭 필요하면 `apply-reviewed-migration` `008_booking_approval_rollback.sql`, `confirmSha256=d99d5236ec8110821679ac9ce8e1688691923b4aa2820bbbc0410e47ad82d39c`. REQUESTED·REJECTED 예약이 하나라도 있으면 아무것도 바꾸지 않고 거부한다 |
+| DB 009 | 추가형(새 테이블만) → 되돌릴 필요 없음. 옛 코드는 이 테이블을 읽지 않는다 |
+| DB 010 | 추가형(새 테이블 2개, 기본값 있는 새 컬럼 2개) → 옛 코드와 같이 돈다, 보통 코드만 되돌리면 된다. 꼭 필요하면 `apply-reviewed-migration` `010_place_search_rollback.sql`, `confirmSha256=d5500d576b2831b431a61bc2ba97eccbb74916df4a2047fd8df075fd36257f83`. 홈 검색 기록이 하나라도 있으면 아무것도 바꾸지 않고 거부한다 |
+| 결제 방식으로만 | 코드는 두고 api·mobile 환경변수 `OWND_BOOKING_FLOW=payment`(실제 PG가 없으면 의미 없음) |
+| DB 007(참고) | `007_shared_capacity_rollback.sql`(`28edb3de…abb5`), 언제나 가능. 트리거를 단독 판정으로 바꾼다 |
+
+## 7. 남은 일
+
+| # | 항목 | 비고 |
+|---|---|---|
+| 1 | AWS 서버 refresh 완료 / 실계정 검증 대기 | 2026-10-19 서버 3종·008~013·실 Jev·HTTP 검증 완료. 휴대폰 APK 설치·Google 계정/기능 왕복은 대기 |
+| 2 | 공유누리 연수구 운영 반영 | 완료(10/20) |
+| 3 | 운영 테스트 시설 비활성화 | `fac_2aa554115fa74dccbcfa` |
+| 4 | 웹사이트 배포용 APK | 서명 키 생성 스크립트 준비(키는 사장님이 직접 생성·저장소 밖 보관, 잃으면 업데이트 불가) → 운영 https 주소(`EXPO_PUBLIC_API_URL=https://h0vd7wx04b.execute-api.ap-northeast-2.amazonaws.com/api`, 로컬 http 허용 없음) → versionCode·versionName 올리기 → HTTPS 다운로드 + 페이지에 SHA-256 게시 |
+| 5 | 카카오 JS SDK 도메인(운영) | 운영 WebView 원점 `https://h0vd7wx04b.execute-api.ap-northeast-2.amazonaws.com` 등록 여부 확인 |
+| 6 | 운영 실제 계정 왕복 | 소비자 Google → 신청 → 사장님 승인 → 알림. Android Web OAuth 클라이언트 ID·패키지/서명 등록 및 실기기 확인 필요 |
+| 7 | 개인정보 처리방침, 위치정보 사업 신고 대상 여부 | 위치 기능(대략 위치) 사용 |
+| 8 | 카카오 계정 비밀번호 변경 | 10/14 채팅에 노출됨 |
+| 9 | FCM 원격 푸시(선택) | Firebase Android 앱 등록 + `google-services.json` + 서버 키 필요 |
+| 10 | 프런트 디자인 개편 | 다음 단계. `docs/SCREENS.md` 원칙 유지 |
+| 11 | 이후 검토 | 실제 PG(토스) 연결, Jev의 운영 VPC 외부 통신 경로 검증, 운영 웹 partners 주소 확정, 카카오 좌표 저장 허용 확인 후 지오코딩 |
+
+## 8. 지켜야 할 것
+- 비밀값(키·비밀번호·`.env` 내용)을 채팅·문서·APK·ZIP에 넣지 않는다.
+- 운영 RDS에 seed/reset을 하지 않는다. 기록 삭제는 되돌릴 수 없으므로 비활성화를 우선한다.
+- 검토형 마이그레이션은 해시가 일치할 때만, 관리 작업 권한은 적용 순간에만 켠다.
+- 유료 전환이 필요한 버튼·설정은 누르기 전에 비용을 설명하고 결정을 받는다.

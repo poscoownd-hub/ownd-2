@@ -1,0 +1,4 @@
+{ "totalCount": 4, "data": [
+  { "rsrcNo": "FX-SP-001", "rsrcNm": "가상 연수 테니스장", "zip": "21999", "addr": "인천광역시 연수구 가상로 1", "daddr": "코트 동", "lot": "126.6801", "lat": "37.4102", "instUrlAddr": "https://www.ysfsmc.or.kr/", "imgFileUrlAddr": "https://www.eshare.go.kr/fixture/img1.jpg" },
+  { "rsrcNo": "FX-SP-002", "rsrcNm": "가상 동춘 체육관", "zip": "21998", "addr": "인천광역시 연수구 가상로 2", "daddr": null, "lot": "126.6790", "lat": "37.4110", "instUrlAddr": "https://evil.example.com/phish", "imgFileUrlAddr": null }
+] }
