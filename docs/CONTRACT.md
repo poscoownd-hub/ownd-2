@@ -45,7 +45,7 @@ apps/owner    (Expo, 웹 미리보기 8082) ─┤  공용 API 클라이언트 @
 
 | 파생 `availability` | 단독 슬롯(1회 대관가) — 위에서부터 우선 | 정원 공유 슬롯(1인 가격) |
 |---|---|---|
-| `CLOSED` | slot.status=CLOSED 또는 공간/시설 비활성 | 같음 |
+| `CLOSED` | slot.status=CLOSED 또는 공간/시설 비활성 또는 슬롯 시작일이 시설 현지 시간대 기준 휴무일 | 같음 |
 | `BLOCKED` | slot.status=BLOCKED | 같음 |
 | `PAST` | startsAt ≤ now | 같음 |
 | `BOOKED` | CONFIRMED/COMPLETED 예약 존재 | 유효 점유 인원 ≥ 정원이고 확정·이용 완료 인원만으로 찼음 |
@@ -54,6 +54,7 @@ apps/owner    (Expo, 웹 미리보기 8082) ─┤  공용 API 클라이언트 @
 | `AVAILABLE` | 그 외 | 그 외(남은 인원 ≥ 1) |
 
 - `SlotView`는 `remainingCapacity`(정원 공유: 정원 − 유효 점유 인원 / 단독: 예약 가능하면 정원, 아니면 0)와 `occupiedPartySize`를 함께 준다. 검색 인원 조건과 예약·일정 변경의 인원 검사는 `remainingCapacity`를 쓴다(넘으면 `CAPACITY_EXCEEDED`).
+- 휴무일은 슬롯 시작 시각을 시설 `timezone`으로 변환한 요일의 `operatingHours`가 null인 날이다. 이미 생성한 슬롯도 조회·예약 신청·일정 변경·신청 승인 시 현재 휴무 설정을 다시 검사한다. 기존 슬롯과 확정 예약 기록은 삭제하거나 자동 취소하지 않으며, 영업일로 되돌리면 기존 슬롯을 다시 사용할 수 있다.
 - 슬롯 1개 = 공간 1개 × 시간 구간. 같은 공간의 판매 슬롯 시간 겹침 금지(생성 시 검사).
 - 결제 방식의 점유 시간(hold)은 10분(`BOOKING_HOLD_MINUTES`). 만료되면 서버가 `EXPIRED`로 바꾸고 점유를 푼다(해당 슬롯 요청 시 지연 정리 + 주기 정리).
 

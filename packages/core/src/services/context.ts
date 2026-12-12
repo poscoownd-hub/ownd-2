@@ -17,7 +17,7 @@ import type { ActorType, ChangeTarget, ChangeType, PricingUnit } from "../contra
 import { SLOT_OCCUPYING_BOOKING_STATUS } from "../contract/enums.ts"
 import { OwndError } from "../contract/errors.ts"
 import { newId } from "../contract/ids.ts"
-import { slotOccupancy } from "../domain/availability.ts"
+import { isOperatingDay, slotOccupancy } from "../domain/availability.ts"
 import type { StoredPolicy } from "../ports/repository.ts"
 
 export interface ServiceConfig {
@@ -132,7 +132,7 @@ export async function buildSlotViews(s: Store, slots: Slot[], now: Date, cache?:
     const o = slotOccupancy({
       slot,
       spaceActive: space?.status === "ACTIVE",
-      facilityActive: facility?.status === "ACTIVE",
+      facilityActive: facility?.status === "ACTIVE" && isOperatingDay(facility, slot.startsAt),
       bookings: bookings.map((b) => ({ status: b.status, holdExpiresAt: b.holdExpiresAt, partySize: b.partySize, shared: units.get(b.priceId) === "PER_PERSON" })),
       hasPrice: !!price,
       sharedPrice: unit === "PER_PERSON",

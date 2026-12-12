@@ -7,6 +7,9 @@ import { router, useLocalSearchParams } from "expo-router"
 import { ChevronLeft } from "lucide-react-native"
 import { Button, Callout, ErrorState, LoadingState, Row, Screen, Sheet, Tag, TopBar, Txt, space, useToast } from "@ownd/ui"
 import { ExternalPlaceBody } from "../../components/ExternalPlaceBody"
+import { PlaceBookingPreview } from "../../components/PlaceBookingPreview"
+import { sportLabel } from "@ownd/core/contract"
+import { externalSourceSector } from "../../components/home/homeJev"
 import { param } from "../../components/nav"
 import { api, errorMessage, isUnreachable } from "../../lib/api"
 import { useApi } from "../../lib/useApi"
@@ -28,11 +31,20 @@ export default function PlaceDetail() {
     }
   }
 
+  const listing = d?.listing
+  const preview = listing?.kind === "FACILITY" && externalSourceSector(listing.source) === "민간"
+  const body = d ? <ExternalPlaceBody d={d} integrated={preview} onOpen={(url) => setConfirm(url)} onCall={(tel) => void openExternal(`tel:${tel.replace(/[^0-9+]/g, "")}`)} onOpenPlace={(listingId) => router.push({ pathname: "/place/[id]", params: { id: listingId } })} /> : null
   return (
-    <Screen header={<TopBar title={d?.listing.name ?? "시설"} onBack={back} backIcon={ChevronLeft} />} refreshing={res.refreshing} onRefresh={res.refresh}>
-      {res.loading ? <LoadingState /> : null}
-      {res.error ? <ErrorState offline={isUnreachable(res.error)} message={errorMessage(res.error)} onRetry={res.reload} /> : null}
-      {d ? <ExternalPlaceBody d={d} onOpen={(url) => setConfirm(url)} onCall={(tel) => void openExternal(`tel:${tel.replace(/[^0-9+]/g, "")}`)} onOpenPlace={(listingId) => router.push({ pathname: "/place/[id]", params: { id: listingId } })} /> : null}
+    <>
+      {d && preview ? (
+        <PlaceBookingPreview key={listing.listingId} name={listing.name} category={listing.sportCodes.map(sportLabel).join(" · ")} address={listing.address ?? ""} source={d.sourceLabel} onClose={back}>{body}</PlaceBookingPreview>
+      ) : (
+        <Screen header={<TopBar title={listing?.name ?? "시설"} onBack={back} backIcon={ChevronLeft} />} refreshing={res.refreshing} onRefresh={res.refresh}>
+          {res.loading ? <LoadingState /> : null}
+          {res.error ? <ErrorState offline={isUnreachable(res.error)} message={errorMessage(res.error)} onRetry={res.reload} /> : null}
+          {body}
+        </Screen>
+      )}
       <Sheet
         visible={!!confirm}
         onClose={() => setConfirm(null)}
@@ -53,6 +65,6 @@ export default function PlaceDetail() {
           오운디는 기관 사이트의 예약 결과를 받지 않아요. 예약 내역은 기관 화면·문자로 확인하세요.
         </Txt>
       </Sheet>
-    </Screen>
+    </>
   )
 }

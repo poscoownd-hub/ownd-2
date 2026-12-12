@@ -17,7 +17,7 @@
     "dev:consumer": "node tools/local/withPublicEnv.ts npm run web -w @ownd/consumer -- --port 8081",
     "dev:owner": "node tools/local/withPublicEnv.ts npm run web -w @ownd/owner -- --port 8082",
     "typecheck": "tsc -p packages/core && tsc -p server && tsc -p tools && tsc --noEmit -p packages/ui && tsc --noEmit -p packages/app && npm run typecheck -w @ownd/consumer && npm run typecheck -w @ownd/owner",
-    "test": "node --test packages/core/test/*.test.ts packages/app/test/*.test.ts packages/ui/test/*.test.ts tools/local/*.test.ts apps/owner/test/*.test.ts",
+    "test": "node --test packages/core/test/*.test.ts packages/app/test/*.test.ts packages/ui/test/*.test.ts tools/local/*.test.ts apps/owner/test/*.test.ts apps/consumer/test/*.test.ts",
     "integration": "node tools/local/integration.ts",
     "db:apply-schema": "node tools/aws/applyPostgresSchema.ts",
     "db:verify-schema": "node tools/aws/verifyPostgresSchema.ts",

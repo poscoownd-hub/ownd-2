@@ -3,7 +3,7 @@
     "name": "ownd!",
     "slug": "ownd-consumer",
     "scheme": "ownd",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "orientation": "portrait",
     "platforms": [
       "android",
@@ -13,6 +13,7 @@
     "icon": "./assets/images/icon.png",
     "android": {
       "package": "kr.ownd.consumer",
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#00184E"

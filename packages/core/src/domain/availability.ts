@@ -1,6 +1,13 @@
 // 슬롯 가용성 단일 규칙 (CONTRACT.md 3절). 서버의 모든 경로(목록·상세·검색·예약·사장님 시간표)가 이 함수만 쓴다.
-import type { Booking, Slot } from "../contract/entities.ts"
+import type { Booking, Facility, Slot } from "../contract/entities.ts"
 import type { SlotAvailability } from "../contract/enums.ts"
+import { toLocalParts } from "./time.ts"
+
+/** 기존 시간표도 현재 휴무 설정을 따른다. 요일은 UTC가 아닌 시설 현지 날짜 기준. */
+export function isOperatingDay(facility: Pick<Facility, "operatingHours" | "timezone">, startsAt: string): boolean {
+  const weekday = String(toLocalParts(startsAt, facility.timezone).weekday) as keyof Facility["operatingHours"]
+  return facility.operatingHours[weekday] != null
+}
 
 export interface AvailabilityInput {
   slot: Pick<Slot, "status" | "startsAt"> & Partial<Pick<Slot, "capacity">>

@@ -12,7 +12,7 @@ import { OwndError } from "../contract/errors.ts"
 import { newId } from "../contract/ids.ts"
 import type { Store } from "../ports/repository.ts"
 import { ConstraintViolationError } from "../ports/repository.ts"
-import { isHoldActive, slotOccupancy } from "../domain/availability.ts"
+import { isHoldActive, isOperatingDay, slotOccupancy } from "../domain/availability.ts"
 import { quoteRefund } from "../domain/cancellationPolicy.ts"
 import { assertMoney, moneyEq } from "../domain/money.ts"
 import { BOOKING_STATUS_LABEL, USAGE_TRANSITIONS, assertTransition, BOOKING_TRANSITIONS } from "../domain/transitions.ts"
@@ -70,7 +70,7 @@ async function occupancyFor(s: Store, slot: Slot, space: Space, facility: Facili
   return slotOccupancy({
     slot,
     spaceActive: space.status === "ACTIVE",
-    facilityActive: facility.status === "ACTIVE",
+    facilityActive: facility.status === "ACTIVE" && isOperatingDay(facility, slot.startsAt),
     bookings: occupying.map((b) => ({ status: b.status, holdExpiresAt: b.holdExpiresAt, partySize: b.partySize, shared: units.get(b.priceId) === "PER_PERSON" })),
     hasPrice,
     sharedPrice: shared,
@@ -746,6 +746,8 @@ export async function approveBooking(ctx: Ctx, operatorId: string, bookingId: st
       const slot = await mustGet(s.get("slots", { slotId: b.slotId }), "슬롯")
       const space = await mustGet(s.get("spaces", { spaceId: slot.spaceId }), "공간")
       const facility = await mustGet(s.get("facilities", { facilityId: slot.facilityId }), "시설")
+      if (!isOperatingDay(facility, slot.startsAt))
+        throw new OwndError("SLOT_UNAVAILABLE", "휴무일이라 승인할 수 없어요. 운영일을 다시 확인하거나 신청을 거절해주세요.", { availability: "CLOSED" })
       if (slot.status !== "OPEN" || space.status !== "ACTIVE" || facility.status !== "ACTIVE")
         throw new OwndError("SLOT_UNAVAILABLE", "닫혀 있는 시간이라 승인할 수 없어요. 시간을 다시 열거나 신청을 거절해주세요.", { slotStatus: slot.status })
       const units = await priceUnits(s, [b.priceId])
