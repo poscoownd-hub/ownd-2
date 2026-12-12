@@ -17,9 +17,12 @@ import * as reviews from "../../packages/core/src/services/reviews.ts"
 import { judgeUsage } from "../../packages/core/src/services/judgeMeter.ts"
 import { JevHttpClient } from "../../packages/core/src/adapters/jev/jevHttpClient.ts"
 import { removeTestContent, seedCommunitySamples, seedReviewSamples, testContentInventory } from "./adminContent.ts"
+import { extendSlotCalendar } from "../../packages/core/src/services/facilities.ts"
+import { isLocalTime } from "../../packages/core/src/domain/time.ts"
 
 export const ADMIN_OPS = [
   "status",
+  "extend-slot-calendar",
   "apply-migration",
   "apply-reviewed-migration",
   "external-import",
@@ -71,6 +74,26 @@ const int = (v: unknown, name: string, def: number) => {
   return v as number
 }
 
+async function extendConfiguredCalendars(deps: AdminDeps, dryRun: unknown) {
+  if (dryRun !== undefined && typeof dryRun !== "boolean") throw new OwndError("VALIDATION_FAILED", "dryRun은 true 또는 false여야 해요.")
+  const invalid = () => new OwndError("VALIDATION_FAILED", "OWND_SLOT_ROLLOVER_RULES에 올바른 공간별 반복 시간표가 필요해요.")
+  let raw: unknown
+  try { raw = JSON.parse(deps.env.OWND_SLOT_ROLLOVER_RULES ?? "null") } catch { throw invalid() }
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 10) throw invalid()
+  const seen = new Set<string>()
+  const rules = raw.map((r) => {
+    if (!r || typeof r.facilityId !== "string" || !r.facilityId || typeof r.spaceId !== "string" || !r.spaceId || seen.has(r.spaceId)
+      || !Array.isArray(r.startTimes) || r.startTimes.length < 1 || r.startTimes.length > 48 || !r.startTimes.every((t: unknown) => isLocalTime(t) && t !== "24:00")
+      || !Number.isInteger(r.durationMinutes) || r.durationMinutes < 30 || r.durationMinutes > 720
+      || !Number.isSafeInteger(r.priceKrw) || r.priceKrw < 0 || (r.pricingUnit !== "SLOT" && r.pricingUnit !== "PER_PERSON")) throw invalid()
+    seen.add(r.spaceId)
+    return { facilityId: r.facilityId, spaceId: r.spaceId, template: { startTimes: r.startTimes, durationMinutes: r.durationMinutes, price: { amount: r.priceKrw, currency: "KRW" as const }, pricingUnit: r.pricingUnit } }
+  })
+  const results = []
+  for (const r of rules) results.push(await extendSlotCalendar(deps.ctx, r.facilityId, r.spaceId, r.template, dryRun === true))
+  return { dryRun: dryRun === true, results }
+}
+
 export async function runAdminOp(event: unknown, deps: AdminDeps): Promise<AdminResult> {
   const op = event && typeof event === "object" && typeof (event as AdminEvent).op === "string" ? (event as AdminEvent).op : ""
   try {
@@ -81,6 +104,10 @@ export async function runAdminOp(event: unknown, deps: AdminDeps): Promise<Admin
     const { ctx } = deps
     let result: unknown
     switch (op as AdminOp) {
+      case "extend-slot-calendar": {
+        result = await extendConfiguredCalendars(deps, e.dryRun)
+        break
+      }
       case "status": {
         const client = deps.pgClient ? await deps.pgClient() : null
         try {

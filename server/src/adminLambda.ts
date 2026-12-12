@@ -15,7 +15,7 @@ export async function handler(event: unknown, context: { callbackWaitsForEmptyEv
   context.callbackWaitsForEmptyEventLoop = false
   container ??= createContainer(loadConfig())
   const { ctx, config } = container
-  return runAdminOp(event, {
+  const result = await runAdminOp(event, {
     ctx,
     env: process.env,
     pgClient: async () => {
@@ -26,4 +26,10 @@ export async function handler(event: unknown, context: { callbackWaitsForEmptyEv
       return client
     },
   })
+  if (result.op === "extend-slot-calendar" && event && typeof event === "object" && "scheduled" in event && event.scheduled === true) {
+    // A returned error payload counts as a successful async Lambda execution; throw so Lambda can retry.
+    if (!result.ok) throw new Error(`Scheduled slot rollover failed: ${result.error.code}`)
+    console.info("Scheduled slot rollover", JSON.stringify(result.result))
+  }
+  return result
 }

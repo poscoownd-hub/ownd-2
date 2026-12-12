@@ -132,6 +132,15 @@ node tools/local/buildTestApk.ts --no-install    # APK만
 
 ## 6. 검증
 
+### 반복 예약 시간표 (운영 관리 함수)
+
+- `extend-slot-calendar`는 관리 Lambda 전용이고 기본 비활성이다. 승인한 공간만 `OWND_SLOT_ROLLOVER_RULES`(JSON 배열)에 `facilityId`, `spaceId`, `startTimes`, `durationMinutes`, `priceKrw`, `pricingUnit`(`SLOT` 또는 `PER_PERSON`)으로 명시하고 `OWND_ADMIN_OPS`에 작업을 추가한다. 운영시간이 등록됐다는 이유만으로 미설정 시설의 예약을 열지 않는다.
+- 각 시설 현지의 오늘부터 다음 달 말까지 누락된 미래 슬롯만 생성한다. 매일 00:05 KST에 실행하며 활성 시설·공간 및 현재 요일별 운영시간을 확인한다. 이미 있는 시간은 예약·가격·차단·닫힘 상태를 바꾸지 않는다. 공휴일은 자동으로 추정하지 않으므로 해당 시설의 임시 휴무는 기존 차단 기능으로 관리한다. 소비자 앱의 기존 14일 노출 범위는 그대로다.
+- 배포 전 실제 관리 함수 ZIP·설정을 백업한다. 후보 ZIP을 비교한 후 승인된 관리 함수에만 반영한다. 먼저 `{ "op": "extend-slot-calendar", "dryRun": true }`로 대상 공간과 신규 수량을 검증하고, 첫 실행 후 공개 시설 슬롯에서 영업일·휴무일을 비교한다. `python3 tools/aws/cloudshellSchedules.py --slot-rollover-only`는 규칙 미리보기이며, 승인 후 `--apply`를 추가하면 기존 스케줄과 별도로 `ownd-dev-slot-rollover-daily`만 만든다.
+- 중지하려면 새 EventBridge 규칙을 비활성화하고 필요시 관리 함수의 허용 목록에서 해당 작업을 제외한다. 이미 공개된 슬롯과 예약은 자동으로 삭제하거나 취소하지 않는다.
+
+### 로컬 검사
+
 ```bash
 npm run typecheck                 # packages/core, server, tools, packages/ui, packages/app, 두 앱
 npm test                          # core + app + ui + tools/local + owner 회귀 테스트(node --test)

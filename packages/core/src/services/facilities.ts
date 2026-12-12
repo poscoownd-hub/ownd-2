@@ -22,7 +22,7 @@ import { DEFAULT_POLICY_DESCRIPTION, DEFAULT_POLICY_RULES, validatePolicyRules }
 import { assertMoney } from "../domain/money.ts"
 import { isHoldActive } from "../domain/availability.ts"
 import { haversineKm } from "../domain/ranking.ts"
-import { addDays, dateRange, diffDays, isLocalDate, isLocalTime, localDayBoundsUtc, localToUtc, timeToMinutes, minutesToTime } from "../domain/time.ts"
+import { addDays, dateRange, diffDays, isLocalDate, isLocalTime, localDayBoundsUtc, localToUtc, timeToMinutes, minutesToTime, toLocalDate } from "../domain/time.ts"
 import {
   type Ctx,
   assertMembership,
@@ -482,9 +482,29 @@ async function insertPrice(s: Store, slotId: string, price: Money, unit: Pricing
   return priceId
 }
 
-export async function generateSlots(ctx: Ctx, operatorId: string, spaceId: string, req: GenerateSlotsReq): Promise<{ created: SlotView[]; skipped: Array<{ startsAt: string; reason: string }> }> {
-  if (!isLocalDate(req.fromDate) || !isLocalDate(req.toDate) || req.fromDate > req.toDate) throw new OwndError("VALIDATION_FAILED", "생성 기간을 확인해주세요.")
-  if (diffDays(req.fromDate, req.toDate) > 62) throw new OwndError("VALIDATION_FAILED", "한 번에 최대 63일까지 생성할 수 있어요.")
+export function generateSlots(ctx: Ctx, operatorId: string, spaceId: string, req: GenerateSlotsReq): Promise<{ created: SlotView[]; skipped: Array<{ startsAt: string; reason: string }> }> {
+  return generateSlotRange(ctx, spaceId, req, { operatorId }).then(({ created, skipped }) => ({ created, skipped }))
+}
+
+type SlotTemplate = Omit<GenerateSlotsReq, "fromDate" | "toDate">
+const ROLLOVER_ACTOR = "system:slot-rollover"
+
+/** Called only from the allow-listed management job; never from an app route. */
+export async function extendSlotCalendar(ctx: Ctx, facilityId: string, spaceId: string, template: SlotTemplate, dryRun: boolean) {
+  const result = await generateSlotRange(ctx, spaceId, template, { facilityId, dryRun })
+  return { facilityId, spaceId, count: result.count, inactive: result.inactive }
+}
+
+async function generateSlotRange(ctx: Ctx, spaceId: string, request: SlotTemplate | GenerateSlotsReq, actor: { operatorId: string } | { facilityId: string; dryRun: boolean }) {
+  const manual = "operatorId" in actor
+  const actorId = manual ? actor.operatorId : ROLLOVER_ACTOR
+  const dryRun = !manual && actor.dryRun
+  if (manual) {
+    const req = request as GenerateSlotsReq
+    if (!isLocalDate(req.fromDate) || !isLocalDate(req.toDate) || req.fromDate > req.toDate) throw new OwndError("VALIDATION_FAILED", "생성 기간을 확인해주세요.")
+    if (diffDays(req.fromDate, req.toDate) > 62) throw new OwndError("VALIDATION_FAILED", "한 번에 최대 63일까지 생성할 수 있어요.")
+  }
+  const req = request
   if (!Array.isArray(req.startTimes) || !req.startTimes.length || !req.startTimes.every((t) => isLocalTime(t) && t !== "24:00"))
     throw new OwndError("VALIDATION_FAILED", "시작 시각(HH:MM)을 하나 이상 입력해주세요.")
   if (!Number.isInteger(req.durationMinutes) || req.durationMinutes < 30 || req.durationMinutes > 720) throw new OwndError("VALIDATION_FAILED", "이용 시간은 30~720분이에요.")
@@ -492,19 +512,24 @@ export async function generateSlots(ctx: Ctx, operatorId: string, spaceId: strin
   const unit = pricingUnitOf(req.pricingUnit)
   const now = ctx.clock.now()
   const at = now.toISOString()
-  return ctx.repo.tx(async (s) => {
+  const run = async (s: Store) => {
     const space = await mustGet(s.get("spaces", { spaceId }), "공간")
-    await assertMembership(s, operatorId, space.facilityId)
+    if (manual) await assertMembership(s, actorId, space.facilityId)
+    else if (space.facilityId !== actor.facilityId) throw new OwndError("VALIDATION_FAILED", "반복 시간표의 시설과 공간이 일치하지 않아요.")
     const f = await mustGet(s.get("facilities", { facilityId: space.facilityId }), "시설")
-    const rangeFrom = localDayBoundsUtc(req.fromDate, f.timezone).from
-    const rangeTo = localDayBoundsUtc(addDays(req.toDate, 1), f.timezone).to
-    const existing = await s.find("slots", { spaceId, startsAt: { gte: addHoursIso(rangeFrom, -24), lt: rangeTo }, status: { ne: "CLOSED" } })
+    if (!manual && (f.status !== "ACTIVE" || space.status !== "ACTIVE")) return { created: [], skipped: [], count: 0, inactive: true }
+    const fromDate = manual ? (req as GenerateSlotsReq).fromDate : toLocalDate(now, f.timezone)
+    const toDate = manual ? (req as GenerateSlotsReq).toDate : new Date(Date.UTC(Number(fromDate.slice(0, 4)), Number(fromDate.slice(5, 7)) + 1, 0)).toISOString().slice(0, 10)
+    const rangeFrom = localDayBoundsUtc(fromDate, f.timezone).from
+    const rangeTo = localDayBoundsUtc(addDays(toDate, 1), f.timezone).to
+    const existing = await s.find("slots", { spaceId, startsAt: { gte: addHoursIso(rangeFrom, -24), lt: rangeTo }, ...(manual ? { status: { ne: "CLOSED" as const } } : {}) })
     const created: Slot[] = []
     const skipped: Array<{ startsAt: string; reason: string }> = []
-    for (const date of dateRange(req.fromDate, req.toDate)) {
+    const times = [...new Set(req.startTimes)].sort()
+    for (const date of dateRange(fromDate, toDate)) {
       const wd = String(new Date(`${date}T00:00:00Z`).getUTCDay()) as keyof OperatingHours
       const hours = f.operatingHours[wd]
-      for (const t of [...new Set(req.startTimes)].sort()) {
+      for (const t of times) {
         const startsAt = localToUtc(date, t, f.timezone)
         const endMin = timeToMinutes(t) + req.durationMinutes
         const endsAt = new Date(Date.parse(startsAt) + req.durationMinutes * 60000).toISOString()
@@ -520,8 +545,8 @@ export async function generateSlots(ctx: Ctx, operatorId: string, spaceId: strin
           skipped.push({ startsAt, reason: "이미 지난 시간" })
           continue
         }
-        const all = [...existing, ...created]
-        if (all.some((x) => x.startsAt < endsAt && x.endsAt > startsAt)) {
+        const overlaps = (x: Slot) => x.startsAt < endsAt && x.endsAt > startsAt
+        if (existing.some(overlaps) || created.some(overlaps)) {
           skipped.push({ startsAt, reason: "기존 슬롯과 시간이 겹침" })
           continue
         }
@@ -536,15 +561,17 @@ export async function generateSlots(ctx: Ctx, operatorId: string, spaceId: strin
           blockReason: null,
           createdAt: at,
           updatedAt: at,
-          createdBy: operatorId,
+          createdBy: actorId,
           schemaVersion: SCHEMA_VERSION,
         }
-        await s.insert("slots", slot)
-        if (price) await insertPrice(s, slot.slotId, price, unit, at, operatorId)
+        if (!dryRun) {
+          await s.insert("slots", slot)
+          if (price) await insertPrice(s, slot.slotId, price, unit, at, actorId)
+        }
         created.push(slot)
       }
     }
-    if (created.length) {
+    if (created.length && !dryRun) {
       await logChange(s, {
         facilityId: f.facilityId,
         targetType: "SLOT",
@@ -554,22 +581,23 @@ export async function generateSlots(ctx: Ctx, operatorId: string, spaceId: strin
         after: {
           spaceId,
           count: created.length,
-          fromDate: req.fromDate,
-          toDate: req.toDate,
+          fromDate,
+          toDate,
           startTimes: req.startTimes,
           durationMinutes: req.durationMinutes,
           price,
           endTime: minutesToTime(Math.min(1440, timeToMinutes(req.startTimes[req.startTimes.length - 1]) + req.durationMinutes)),
         },
-        reason: "슬롯 생성",
-        actorType: "OPERATOR",
-        actorId: operatorId,
+        reason: manual ? "슬롯 생성" : "반복 시간표 연장",
+        actorType: manual ? "OPERATOR" : "SYSTEM",
+        actorId,
         at,
       })
     }
-    const views = await buildSlotViews(s, created, now, { facilities: new Map([[f.facilityId, f]]), spaces: new Map([[spaceId, space]]) })
-    return { created: views.map(stripOccupying).map(({ spaceName: _n, ...v }) => v), skipped }
-  })
+    const views = manual ? await buildSlotViews(s, created, now, { facilities: new Map([[f.facilityId, f]]), spaces: new Map([[spaceId, space]]) }) : []
+    return { created: views.map(stripOccupying).map(({ spaceName: _n, ...v }) => v), skipped, count: created.length, inactive: false }
+  }
+  return dryRun ? ctx.repo.read(run) : ctx.repo.tx(run)
 }
 
 function addHoursIso(iso: string, h: number): string {
